@@ -9,11 +9,11 @@ LIB_SRCS := src/dict.c src/cmd.c
 APP_OBJ := $(patsubst src/%.c,build/%.o,$(APP_SRC))
 LIB_OBJS := $(patsubst src/%.c,build/%.o,$(LIB_SRCS))
 
-TEST_SRC := tests/test_dict.c
-TEST_OBJ := $(patsubst tests/%.c,build/tests/%.o,$(TEST_SRC))
-TEST_BIN := build/tests/test_dict
+TEST_SRCS := tests/leak_demo.c tests/test_dict.c tests/asan_demo.c tests/chain_len.c
+TEST_OBJS := $(patsubst tests/%.c,build/tests/%.o,$(TEST_SRCS))
+TEST_BINS := $(patsubst tests/%.c,build/tests/%,$(TEST_SRCS))
 
-DEPS = $(APP_OBJ:.o=.d) $(LIB_OBJS:.o=.d) $(TEST_OBJ:.o=.d)
+DEPS = $(APP_OBJ:.o=.d) $(LIB_OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 TARGET = build/redis-lite
 
 .PHONY: all test asan clean
@@ -23,7 +23,7 @@ all: $(TARGET)
 $(TARGET): $(APP_OBJ) $(LIB_OBJS) | build
 	$(CC) $(CFLAGS) $(SANITIZE) -o $@ $^ $(LDFLAGS) $(SANITIZE)
 
-$(TEST_BIN): $(TEST_OBJ) $(LIB_OBJS) | build/tests
+build/tests/%: build/tests/%.o $(LIB_OBJS) | build/tests
 	$(CC) $(CFLAGS) $(SANITIZE) -o $@ $^ $(LDFLAGS) $(SANITIZE)
 
 build/%.o: src/%.c | build
@@ -35,13 +35,17 @@ build/tests/%.o: tests/%.c | build/tests
 build build/tests:
 	mkdir -p $@
 
-test: $(TEST_BIN)
-	./$(TEST_BIN)
+test: $(TEST_BINS)
+	@for bin in $(TEST_BINS); do \
+		./"$$bin" || exit 1; \
+	done
 
 asan:
 	$(MAKE) clean
-	$(MAKE) SANITIZE="-fsanitize=address,undefined" all $(TEST_BIN)
-	./$(TEST_BIN)
+	$(MAKE) SANITIZE="-fsanitize=address,undefined" all $(TEST_BINS)
+	@for bin in $(TEST_BINS); do \
+		./"$$bin" || exit 1; \
+	done
 
 clean:
 	rm -rf build

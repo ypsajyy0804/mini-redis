@@ -18,7 +18,7 @@ Dict *dict_create(void);
 void dict_free(Dict *d);
 
 //哈希函数计算哈希值
-unsigned hash_val(const Dict *d, const char *key);
+unsigned hash_val(const char *key, unsigned bucket_count);
 
 //执行插入，返回状态码，成功为 1，失败为 0；
 int dict_set(Dict *d, const char *key, const char *val);
