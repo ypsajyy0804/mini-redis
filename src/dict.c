@@ -128,7 +128,7 @@ int dict_set(Dict *d, const char *key, const char *val) {
 	d->size++;
 
 	if (d->size > d->bucket_count) {
-		if(dict_resize(d, d->bucket_count * 2)) return -1;
+		dict_resize(d, d->bucket_count * 2);
 	}
 
 	return 1;

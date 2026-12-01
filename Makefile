@@ -9,7 +9,7 @@ LIB_SRCS := src/dict.c src/cmd.c
 APP_OBJ := $(patsubst src/%.c,build/%.o,$(APP_SRC))
 LIB_OBJS := $(patsubst src/%.c,build/%.o,$(LIB_SRCS))
 
-TEST_SRCS := tests/leak_demo.c tests/test_dict.c tests/asan_demo.c tests/chain_len.c
+TEST_SRCS := tests/leak_demo.c tests/test_dict.c tests/asan_demo.c tests/chain_len.c tests/outcap_demo.c tests/test_cmd.c
 TEST_OBJS := $(patsubst tests/%.c,build/tests/%.o,$(TEST_SRCS))
 TEST_BINS := $(patsubst tests/%.c,build/tests/%,$(TEST_SRCS))
 
