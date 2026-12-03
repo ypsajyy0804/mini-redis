@@ -1,0 +1,11 @@
+SET a 1
+GET a
+SET a 2
+GET a
+GET b
+DEL a
+DEL a
+EXISTS a
+set a 3
+SET a
+FOO

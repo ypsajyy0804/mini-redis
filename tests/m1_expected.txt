@@ -1,0 +1,11 @@
+OK
+1
+OK
+2
+(nil)
+1
+0
+0
+OK
+ERR wrong number of arguments for 'set' command
+ERR unknown command 'FOO'

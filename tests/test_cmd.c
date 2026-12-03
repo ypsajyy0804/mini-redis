@@ -162,5 +162,5 @@ int main() {
 
 	dict_free(d);
 
-	return 0;
+	return failed;
 }

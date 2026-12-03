@@ -16,7 +16,7 @@ TEST_BINS := $(patsubst tests/%.c,build/tests/%,$(TEST_SRCS))
 DEPS = $(APP_OBJ:.o=.d) $(LIB_OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 TARGET = build/redis-lite
 
-.PHONY: all test asan clean
+.PHONY: all test asan accept clean
 
 all: $(TARGET)
 
@@ -46,6 +46,9 @@ asan:
 	@for bin in $(TEST_BINS); do \
 		./"$$bin" || exit 1; \
 	done
+
+accept: build/redis-lite
+	bash tests/accept.sh
 
 clean:
 	rm -rf build
