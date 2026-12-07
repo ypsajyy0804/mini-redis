@@ -19,11 +19,17 @@ then
 	exit 1
 fi
 
-diff -u tests/m1_expected.txt build/m1_actual.txt || {
+diff -u tests/m1_expected.txt build/m1_actual.txt > build/m1_diff.txt
+
+rc=$?
+
+if [ "$rc" -ne 0 ]
+then	
 	echo "M1 ACCEPT FAIL: C"
-	diff -u tests/m1_expected.txt build/m1_actual.txt
+	cat build/m1_diff.txt
+	rm build/m1_diff.txt
 	exit 1
-}
+fi
 
 echo "M1 ACCEPT OK"
 exit 0
