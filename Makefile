@@ -4,7 +4,7 @@ CFLAGS := -Wall -Wextra -Werror -Isrc -MMD -MP -g
 LDFLAGS :=
 
 APP_SRC := src/main.c
-LIB_SRCS := src/dict.c src/cmd.c
+LIB_SRCS := src/dict.c src/cmd.c src/net.c
 
 APP_OBJ := $(patsubst src/%.c,build/%.o,$(APP_SRC))
 LIB_OBJS := $(patsubst src/%.c,build/%.o,$(LIB_SRCS))
