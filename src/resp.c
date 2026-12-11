@@ -28,9 +28,9 @@ static const char *last_error = "";
 
 int resp_write(int fd, int type, const char *text){
 	if(type == R_SIMPLE) {
-		write_all(fd, "+", 1);
-		write_all(fd, text, strlen(text));
-		write_all(fd, "\r\n", 2);
+		if(write_all(fd, "+", 1) != 0) return -1;
+		if(write_all(fd, text, strlen(text)) != 0) return -1;
+		if(write_all(fd, "\r\n", 2) != 0) return -1;
 		return 0;
 	}
 
@@ -40,28 +40,28 @@ int resp_write(int fd, int type, const char *text){
 		int len = snprintf(header, sizeof header, "$%zu\r\n", strlen(text));
 		if((size_t)len >= sizeof header) return -1;
 
-		write_all(fd, header, (size_t)len);
-		write_all(fd, text, strlen(text));
-		write_all(fd, "\r\n", 2);
+		if(write_all(fd, header, (size_t)len) != 0) return -1;
+		if(write_all(fd, text, strlen(text)) != 0) return -1;
+		if(write_all(fd, "\r\n", 2) != 0) return -1;
 		return 0;
 	}
 
 	if(type == R_INT) {
-		write_all(fd, ":", 1);
-		write_all(fd, text, strlen(text));
-		write_all(fd, "\r\n", 2);
+		if(write_all(fd, ":", 1) != 0) return -1;
+		if(write_all(fd, text, strlen(text)) != 0) return -1;
+		if(write_all(fd, "\r\n", 2) != 0) return -1;
 		return 0;
 	}
 
 	if(type == R_NIL) {
-		write_all(fd, "$-1\r\n", 5);
+		if(write_all(fd, "$-1\r\n", 5) != 0) return -1;
 		return 0;
 	}
 
 	if(type == R_ERROR) {
-		write_all(fd, "-", 1);
-		write_all(fd, text, strlen(text));
-		write_all(fd, "\r\n", 2);
+		if(write_all(fd, "-", 1) != 0) return -1;
+		if(write_all(fd, text, strlen(text)) != 0) return -1;
+		if(write_all(fd, "\r\n", 2) != 0) return -1;
 		return 0;
 	}
 
