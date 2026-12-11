@@ -1,7 +1,5 @@
 #include "net.h"
 #include <stdio.h>
-#include <sys/socket.h> //socket()、setsockopt、bind()、listen()、accept()
-#include <netinet/in.h> //sockaddr_in、INADDR_LOOPBACK、htons()
 #include <unistd.h> //POSIX 系统调用接口：read()、write()、close()
 #include <errno.h> //全局错误码
 #include <signal.h>
