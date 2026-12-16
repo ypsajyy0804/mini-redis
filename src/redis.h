@@ -29,8 +29,7 @@ const char *dict_get(const Dict *d, const char *key);
 //执行删除，返回状态码，成功为 1，失败为 0；
 int dict_del(Dict *d, const char *key);
 
-//
-int cmd_exec(Dict *d, int argc, char **argv, char *out, size_t outcap);
-
+//解析命令，调用 dict.c 的方法
+int cmd_exec(Dict *d, int argc, char **argv, char *out, size_t outcap, int *rtype);
 
 #endif

@@ -90,7 +90,7 @@ int resp_parse_cmd(char *buf, size_t len, char **argv, int maxargs){
 	pos = 1;
 
 	// 3. 解析数组元素数量
-	int digits = 0; // 用于标识进入几次循环/命令中参数的位数
+	int digits = 0; // 用于标识进入几次循环/命令中参数数量的位数
 
 	while(pos < len && buf[pos] >= '0' && buf[pos] <= '9') {
 		int digit = buf[pos] - '0';
@@ -130,6 +130,7 @@ int resp_parse_cmd(char *buf, size_t len, char **argv, int maxargs){
 		return -1;
 	}
 
+	size_t cut[32]; //用于记录需要改成 \0 的位置
 	// 6.逐个解析 Bulk String
 	for(int i = 0; i < n; i++) {
 		
@@ -189,9 +190,13 @@ int resp_parse_cmd(char *buf, size_t len, char **argv, int maxargs){
 
 		// 6.7 就地切词
 		argv[i] = buf + pos;
-		buf[pos + k] = '\0';
+		cut[i] = pos + k;
 
 		pos += k + 2;
+	}
+
+	for (int i = 0; i < n; i++) {
+		buf[cut[i]] = '\0';
 	}
 
 	// 7.全部解析成功

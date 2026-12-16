@@ -1,6 +1,6 @@
 #!/bin/bash
 
-./build/redis-lite < tests/m1_input.txt > build/m1_actual.txt 2> build/m1_stderr.txt
+./build/redis-lite --stdio < tests/m1_input.txt > build/m1_actual.txt 2> build/m1_stderr.txt
 
 rc=$?
 
