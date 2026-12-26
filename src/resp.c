@@ -72,7 +72,7 @@ const char *resp_error(void){
         return last_error;
 }
 
-int resp_parse_cmd(char *buf, size_t len, char **argv, int maxargs){
+int resp_parse_cmd_len(char *buf, size_t len, char **argv, int maxargs, size_t *used){
 	size_t pos = 0;  // 放在 buf 上的游标
 	int n = 0;  // 命令中的参数个数
 
@@ -199,6 +199,13 @@ int resp_parse_cmd(char *buf, size_t len, char **argv, int maxargs){
 		buf[cut[i]] = '\0';
 	}
 
+	if(used != NULL) *used = pos;
+
 	// 7.全部解析成功
 	return n;
+}
+
+int resp_parse_cmd(char *buf, size_t len, char **argv, int maxargs) {
+	size_t used;
+	return resp_parse_cmd_len(buf, len, argv, maxargs, &used);
 }

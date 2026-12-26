@@ -5,12 +5,29 @@
 #include <netinet/in.h>  //bind, IPv4 结构体相关
 #include <errno.h>  //全局错误码
 #include <unistd.h> //close()
+#include <fcntl.h>
+#include <string.h>
+
+static int set_nonblock(int fd) {
+	int flag = fcntl(fd, F_GETFL);
+
+	if(flag == -1) return -1;
+
+	if(fcntl(fd, F_SETFL, flag | O_NONBLOCK) == -1) return -1;
+
+	return 0;
+}
 
 int net_listen(int port) {
 	//1.创建
 	int sockfd = socket(AF_INET, SOCK_STREAM, 0);
 
 	if(sockfd == -1) {
+		return -1;
+	}
+
+	if(set_nonblock(sockfd) == -1) {
+		close(sockfd);
 		return -1;
 	}
 
@@ -55,6 +72,12 @@ int net_accept(int listen_fd) {
 		}
 		break;
 	}
+
+	if(set_nonblock(connfd) == -1) {
+		close(connfd);
+		return -1;
+	}
+
 	return connfd;
 }
 
@@ -62,7 +85,13 @@ typedef struct Conn {
 	int fd;
 	char buf[8192];
 	size_t len;  //从 fd 中读进 buf 的字节数
+	//最近一次成功解析的命令占的字节数
+	size_t cmd_len;
 } Conn;
+
+int conn_fd(const Conn *c) {
+	return c->fd;
+}
 
 Conn *conn_new(int fd) {
 	Conn *c = malloc(sizeof(Conn));
@@ -71,6 +100,8 @@ Conn *conn_new(int fd) {
 	c->fd = fd;
 
 	c->len = 0; //buf 中存在的字节
+
+	c->cmd_len = 0;
 
 	return c;
 }
@@ -108,4 +139,48 @@ int conn_read_cmd(Conn *c, char **argv, int maxargs) {
 
 		c->len += (size_t)n;
 	}
+}
+
+int conn_recv(Conn *c){
+	if(c->len == 8192) return -2;
+
+	while(1) {
+		ssize_t n = read(c->fd, c->buf + c->len, 8192 - c->len);
+
+		if(n == -1) {
+			if(errno == EINTR) continue;
+			if(errno == EAGAIN || errno == EWOULDBLOCK) return -2;
+			return -1;
+		}
+
+		if(n == 0) return 0;
+
+		if(n > 0) {
+			c->len += (size_t)n;
+			return (int)n;
+		}
+	}
+}
+
+int conn_next_cmd(Conn *c, char **argv, int maxargs) {
+	size_t used = 0;
+	int rc = resp_parse_cmd_len(c->buf, c->len, argv, maxargs, &used);
+
+	if(rc > 0) {
+		c->cmd_len = used;
+		return rc;
+	}
+
+	if(rc == -1) return -1;
+
+	//以下是 rc == -2 的情况
+	if(c->len == 8192) return -1;
+	return -2;
+}
+
+void conn_consume(Conn *c) {
+	size_t remain = c->len - c->cmd_len;
+	memmove(c->buf, c->buf + c->cmd_len, remain);
+	c->len = remain;
+	c->cmd_len = 0;
 }

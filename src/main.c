@@ -6,6 +6,8 @@
 #include <string.h>
 #include <signal.h>
 #include <unistd.h>
+#include <sys/epoll.h>
+#include <errno.h>
 
 int run_server(int port) {
 	Dict *d = dict_create();
@@ -23,51 +25,122 @@ int run_server(int port) {
 
 	fprintf(stderr, "listening on %d\n", port);
 
+	int epfd = epoll_create1(0);
+
+	if(epfd == -1) {
+		perror("epoll_create1");
+		close(sockfd);
+		dict_free(d);
+		return 1;
+	}
+
+	struct epoll_event ev = {0};
+	ev.events = EPOLLIN;
+	ev.data.ptr = NULL;
+
+	if(epoll_ctl(epfd, EPOLL_CTL_ADD, sockfd, &ev) == -1) {
+		perror("epoll_ctl");
+		close(epfd);
+		close(sockfd);
+		dict_free(d);
+		return 1;
+	}
+
+	//记录事件的数组
+	struct epoll_event events[64];
+
 	while(1) {
-		int connfd = net_accept(sockfd);
-		if(connfd == -1) {
-			perror("net_accept");
-			continue;
+		int n = epoll_wait(epfd, events, 64, -1);
+
+		if(n == -1) {
+			if(errno == EINTR) continue;
+			perror("epoll_wait");
+			close(epfd);
+			close(sockfd);
+			dict_free(d);
+			return 1;
 		}
 
-		Conn *c = conn_new(connfd);
+		for (int i = 0; i < n; i++) {
+			//监听事件
+			if(events[i].data.ptr == NULL) {
+				while(1) {
+					int connfd = net_accept(sockfd);
 
-		if(c == NULL) {
-			 perror("conn_new");
-			 close(connfd);
-			 continue;
-		}
+					if(connfd == -1) {
+						if(errno == EAGAIN || errno == EWOULDBLOCK) break;
+						perror("net_accept");
+						break;
+					}
 
-		char *args[32];
-		while(1) {
-			int rc = conn_read_cmd(c, args, 32);
+					Conn *c = conn_new(connfd);
 
-			if(rc == 0) break;
+					if(c == NULL) {
+						perror("conn_new");
+						close(connfd);
+						continue;
+					}
 
-			if(rc == -1) {
-				char buf[1024];
-				if(resp_error()[0] == '\0') {
-					snprintf(buf, sizeof(buf), "%s", "ERR Protocol error: too big");
-					resp_write(connfd, R_ERROR, buf);
-				}else resp_write(connfd, R_ERROR, resp_error());
+					struct epoll_event cev = {0};
+					cev.events = EPOLLIN;
+					cev.data.ptr = c;
 
-				break;
+					if(epoll_ctl(epfd, EPOLL_CTL_ADD, connfd, &cev) == -1) {
+						perror("epoll_ctl");
+						conn_free(c);
+						continue;
+					}
+				}
 			}
 
-			if(rc > 0) {
-				char out[4096];
-				int rtype;
+			//连接事件
+			else {
+				 Conn *c = events[i].data.ptr;
+				 int fd = conn_fd(c);
 
-				int result = cmd_exec(d, rc, args, out, sizeof(out), &rtype);
+				 int r = conn_recv(c);
 
-				if(result == CMD_ERR_OUTFULL) {
-					char buf[] = "ERR output too long";
-					if(resp_write(connfd, R_ERROR, buf) == -1) break;
-				}else if(resp_write(connfd, rtype, out) == -1) break;
+				 if(r == -1 || r == 0) {
+				 	conn_free(c);
+					continue;
+				 }
+
+				 if(r == -2) continue;
+
+				 if(r > 0) {
+				 	int closed = 0;
+					char *args[32];
+
+					while(1) {
+						int argc = conn_next_cmd(c, args, 32);
+						if(argc == -2) break;
+						if (argc == -1) {
+							const char *msg = resp_error();
+							if (msg[0] == '\0') resp_write(fd, R_ERROR, "ERR Protocol error: too big");
+							else resp_write(fd, R_ERROR, msg);
+							closed = 1;
+							break;
+						}
+						char out[4096];
+						int rtype;
+
+						int rc = cmd_exec(d, argc, args, out, sizeof out, &rtype);
+
+						int wrc;
+
+						if (rc == CMD_ERR_OUTFULL) wrc = resp_write(fd, R_ERROR, "ERR output too long");
+						else wrc = resp_write(fd, rtype, out);
+
+						if (wrc == -1) {
+						       closed = 1;
+						       break;
+						}
+						conn_consume(c);
+					}
+					if(closed) conn_free(c);
+				 }
 			}
 		}
-
-		conn_free(c);
 	}
 }
 
